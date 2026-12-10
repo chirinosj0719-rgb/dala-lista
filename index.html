@@ -19,26 +19,17 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..800&family=Gilda+Display&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilos.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body class="sin-sesion cargando">
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="logo" viewBox="0 0 200 124">
-    <path fill="currentColor" d="M113.6 5.2a12.6 12.6 0 1 0 12.2 16.4 10.4 10.4 0 1 1-12.2-16.4z"/>
-    <text x="100" y="84" text-anchor="middle" fill="currentColor" font-family="'Gilda Display',Didot,'Bodoni 72',Georgia,serif" font-size="66" letter-spacing="-1">Dala</text>
-    <path stroke="currentColor" stroke-width="1.2" d="M30 101h44M126 101h44"/>
-    <text x="100" y="105.2" text-anchor="middle" fill="currentColor" font-family="'Google Sans Flex',system-ui,sans-serif" font-size="11.5" font-weight="500" letter-spacing="5.5">CLUB</text>
-    <path fill="currentColor" d="M100 112l1.3 4.2 4.2 1.3-4.2 1.3-1.3 4.2-1.3-4.2-4.2-1.3 4.2-1.3z"/>
-  </symbol>
-</svg>
 
 <!-- ============ ACCESO ============ -->
 <section class="acceso" id="acceso" aria-label="Acceso" hidden>
   <div class="acc-in">
-    <h1 class="acc-t"><span class="marca">Dala</span><span class="sel rot"><i></i><span class="rot-w on">boxes</span><span class="rot-w">mesas</span><span class="rot-w">comitiva</span><span class="rot-w">embajadoras</span><span class="rot-w">lista</span></span></h1>
+    <h1 class="acc-t"><img class="acc-logo" src="img/logo-blanco.png" alt="Dala Club" width="309" height="267"><span class="sel rot"><i></i><span class="rot-w on">boxes</span><span class="rot-w">mesas</span><span class="rot-w">comitiva</span><span class="rot-w">embajadoras</span><span class="rot-w">lista</span></span></h1>
     <form class="acc-form" id="f-acceso" novalidate>
       <label class="field"><span>Usuario</span>
         <input class="in" id="usuario" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
@@ -54,7 +45,7 @@
 <!-- ============ APP ============ -->
 <div id="app" hidden>
   <header class="top"><div class="top-in">
-    <a class="logo" href="#lista" aria-label="Dala Club"><svg class="logo-mini" aria-hidden="true"><use href="#logo"/></svg></a>
+    <a class="logo" href="#lista"><img class="logo-mini" src="img/logo-oscuro.png" alt="Dala Club" width="309" height="267"></a>
     <nav class="nav solo-dueno" aria-label="Principal">
       <a href="#lista" data-p="lista">Lista</a><a href="#agregar" data-p="agregar">Agregar</a><a href="#noche" data-p="noche">Noche</a>
     </nav>

@@ -76,7 +76,8 @@
   /* nube: lista compartida · prueba: sin Firebase y en esta computadora · sin: falta conectar Firebase */
   const S = { modo: CFG.firebase ? 'nube' : EN_PRUEBA ? 'prueba' : 'sin', sesion: null, gente: [], noche: '', listo: false, pendiente: false };
   let nube = null, dejarDeEscuchar = null;
-  const esDueno = () => !!S.sesion && S.sesion.rol === 'dueno';
+  const ROLES = ['dueno', 'admin', 'seguridad'];
+  const esDueno = () => !!S.sesion && (S.sesion.rol === 'dueno' || S.sesion.rol === 'admin');
   const buscar = id => S.gente.find(p => p.id === id);
   const nocheNombre = () => S.noche || nocheDefault();
 
@@ -192,7 +193,7 @@
     if (!u || !c) { errorAcceso('Escribe tu usuario y tu clave.'); return; }
     if (S.modo === 'sin') { errorAcceso('La lista todavía no está conectada.'); return; }
     if (S.modo === 'prueba') { /* solo en esta computadora, para probar sin Firebase */
-      const rol = /seg/.test(u) ? 'seguridad' : 'dueno';
+      const rol = /seg/.test(u) ? 'seguridad' : u === 'admin' ? 'admin' : 'dueno';
       ls.set(K_SESION, JSON.stringify({ u, rol }));
       S.sesion = { usuario: u, rol };
       entrarListo(); iniciarDatos(); mostrar();
@@ -939,50 +940,76 @@ ${S.modo === 'nube' ? `<button class="row" type="button" data-n="cuentas"><span 
     f.onsubmit = e => { e.preventDefault(); store.ponerNoche(f.n.value.trim() || nocheNombre()); cerrarHoja(); };
   });
 
-  /* ===== cuentas (solo con la nube) ===== */
+  /* ===== cuentas (solo con la nube) =====
+     Dueños y admin crean cuentas. Las protegidas (los dueños principales)
+     solo se cambian desde la consola de Firebase. */
+  const NOMBRE_ROL = { dueno: 'Dueño', admin: 'Admin', seguridad: 'Seguridad' };
   async function abrirCuentas() {
     const pintar = extra => {
       const yo = S.sesion.usuario;
-      const filas = (extra || []).sort((a, b) => (a.usuario || '').localeCompare(b.usuario || '')).map(x => `<li><b>${esc(x.usuario)}</b>${x.rol ? `<span class="pill${x.rol === 'dueno' ? ' a' : ''}">${x.rol === 'dueno' ? 'Dueño' : 'Seguridad'}</span>${x.usuario !== yo ? `<button class="btn btn-l btn-xs" type="button" data-quitar="${esc(x.uid)}" data-u="${esc(x.usuario)}">Quitar acceso</button>` : ''}` : `<span class="pill o">Sin acceso</span><button class="btn btn-l btn-xs" type="button" data-dar="${esc(x.uid)}">Dar acceso</button>`}</li>`);
+      const orden = { dueno: 0, admin: 1, seguridad: 2, '': 3 };
+      const filas = (extra || []).sort((a, b) => (orden[a.rol || ''] - orden[b.rol || '']) || (a.usuario || '').localeCompare(b.usuario || '')).map(x => {
+        const fijo = x.protegido || x.usuario === yo;
+        const pill = x.rol ? `<span class="pill${x.rol === 'seguridad' ? '' : ' a'}">${NOMBRE_ROL[x.rol] || x.rol}</span>` : '<span class="pill o">Sin acceso</span>';
+        const btn = fijo ? '' : x.rol
+          ? `<button class="btn btn-l btn-xs" type="button" data-quitar="${esc(x.uid)}" data-u="${esc(x.usuario)}" data-r="${esc(x.rol)}">Quitar acceso</button>`
+          : `<button class="btn btn-l btn-xs" type="button" data-dar="${esc(x.uid)}" data-u="${esc(x.usuario)}" data-r="${esc(x.antes || 'seguridad')}">Dar acceso</button>`;
+        return `<li><b>${esc(x.usuario)}</b>${pill}${btn}</li>`;
+      });
       hoja(`${cabHoja('Cuentas', 'gen')}
 <div class="sh-b"><h2 id="hoja-t" class="cf-t">Cuentas</h2>
 ${filas.length ? `<ul class="cuentas">${filas.join('')}</ul>` : ''}
 <form id="f-cuenta" class="form-h" novalidate>
   <h3 class="cu-t">Nueva cuenta</h3>
   <label class="field"><span>Usuario</span><input class="in" name="u" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="nombre123"></label>
-  <label class="field"><span>Clave</span><input class="in" name="c" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+  <label class="field"><span>Clave</span><span class="pass"><input class="in" name="c" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="ver" type="button" id="cu-ver" aria-label="Mostrar clave" aria-pressed="false">${ic('ojo')}</button></span></label>
   <div class="seg" role="radiogroup" aria-label="Tipo de cuenta" style="margin-bottom:14px">
-    <button type="button" data-rol="seguridad" aria-pressed="true">Seguridad</button><button type="button" data-rol="dueno" aria-pressed="false">Dueño</button>
+    <button type="button" data-rol="seguridad" aria-pressed="true">Seguridad</button><button type="button" data-rol="dueno" aria-pressed="false">Dueño</button><button type="button" data-rol="admin" aria-pressed="false">Admin</button>
   </div>
   <p class="err" id="cu-err" hidden></p>
   <button class="btn btn-t btn-full" type="submit">Crear cuenta</button>
 </form></div>`, { tipo: 'cuentas' });
       let rol = 'seguridad';
       $$('[data-rol]', hojaEl).forEach(b => b.onclick = () => { rol = b.dataset.rol; $$('[data-rol]', hojaEl).forEach(o => o.setAttribute('aria-pressed', String(o === b))); });
+      $('#cu-ver').onclick = e => {
+        const b = e.currentTarget, inp = $('#f-cuenta').c, ver = inp.type === 'password';
+        inp.type = ver ? 'text' : 'password';
+        b.setAttribute('aria-pressed', String(ver)); b.setAttribute('aria-label', ver ? 'Ocultar clave' : 'Mostrar clave');
+        b.innerHTML = ic(ver ? 'ojo2' : 'ojo');
+      };
       $$('[data-quitar]', hojaEl).forEach(b => b.onclick = () => {
-        const u = b.dataset.u, id = b.dataset.quitar;
-        confirmar({ titulo: `¿Quitarle el acceso a ${u}?`, si: 'Sí, quitar', tono: 'peligro' }).then(ok => { if (ok) nube.quitarAcceso(id).then(() => { toast(`${u} ya no puede entrar`); abrirCuentas(); }).catch(falla); });
+        const u = b.dataset.u, id = b.dataset.quitar, r = b.dataset.r;
+        confirmar({ titulo: `¿Quitarle el acceso a ${u}?`, si: 'Sí, quitar', tono: 'peligro' }).then(ok => {
+          if (ok) nube.quitarAcceso(id, r).then(() => { toast(`${u} ya no puede entrar`); abrirCuentas(); }).catch(falla);
+          else abrirCuentas();
+        });
       });
-      $$('[data-dar]', hojaEl).forEach(b => b.onclick = () => nube.darAcceso(b.dataset.dar, 'seguridad').then(abrirCuentas).catch(falla));
+      $$('[data-dar]', hojaEl).forEach(b => b.onclick = () => {
+        const u = b.dataset.u, id = b.dataset.dar, r = b.dataset.r;
+        confirmar({ titulo: `¿Darle acceso a ${u}?`, texto: NOMBRE_ROL[r] || '', si: 'Sí, dar acceso' }).then(ok => {
+          if (ok) nube.darAcceso(id, r).then(() => { toast(`${u} ya puede entrar`); abrirCuentas(); }).catch(falla);
+          else abrirCuentas();
+        });
+      });
       $('#f-cuenta').onsubmit = async e => {
         e.preventDefault();
         const f = e.target, u = f.u.value.trim().toLowerCase().replace(/\s+/g, ''), c = f.c.value, err = $('#cu-err');
         const mal = m => { err.textContent = m; err.hidden = false; };
         if (!/^[a-z0-9._-]{3,30}$/.test(u)) return mal('El usuario va sin espacios: letras y números (mínimo 3).');
-        if (c.length < 6) return mal('La clave necesita al menos 6 caracteres.');
+        if (c.length < 8) return mal('La clave necesita al menos 8 caracteres.');
         const btn = f.querySelector('[type="submit"]'); btn.disabled = true; btn.textContent = 'Creando…';
         try {
           await nube.crearCuenta(u, c, rol);
-          toast(`Cuenta ${u} lista`); abrirCuentas();
+          toast(`Cuenta ${u} lista (${NOMBRE_ROL[rol]})`); abrirCuentas();
         } catch (x) {
           const code = x && x.code || '';
-          mal(code === 'auth/email-already-in-use' ? 'Ese usuario ya existe.' : code === 'auth/network-request-failed' ? 'Sin conexión.' : code === 'auth/weak-password' ? 'La clave necesita al menos 6 caracteres.' : 'No se pudo crear la cuenta.');
+          mal(code === 'auth/email-already-in-use' ? 'Ese usuario ya existe.' : code === 'auth/network-request-failed' ? 'Sin conexión.' : code === 'auth/weak-password' ? 'Esa clave es muy débil.' : code === 'permission-denied' ? 'Tu cuenta no puede crear cuentas.' : 'No se pudo crear la cuenta.');
           btn.disabled = false; btn.textContent = 'Crear cuenta';
         }
       };
     };
     pintar([]);
-    try { pintar(await nube.cuentas()); } catch (e) { /* sin señal: se muestran las de siempre */ }
+    try { pintar(await nube.cuentas()); } catch (e) { /* sin señal: solo el formulario */ }
   }
 
   /* =====================================================================
@@ -992,7 +1019,7 @@ ${filas.length ? `<ul class="cuentas">${filas.join('')}</ul>` : ''}
     if (S.modo !== 'nube') {
       try {
         const s = JSON.parse(ls.get(K_SESION));
-        if (S.modo === 'prueba' && s && s.u && (s.rol === 'dueno' || s.rol === 'seguridad')) { S.sesion = { usuario: s.u, rol: s.rol }; iniciarDatos(); }
+        if (S.modo === 'prueba' && s && s.u && ROLES.includes(s.rol)) { S.sesion = { usuario: s.u, rol: s.rol }; iniciarDatos(); }
       } catch (e) { /* sin sesión */ }
       mostrar();
       if (S.sesion && !location.hash) location.hash = esDueno() ? '#lista' : '#puerta';
@@ -1011,7 +1038,7 @@ ${filas.length ? `<ul class="cuentas">${filas.join('')}</ul>` : ''}
       let rol = u.rol;
       if (rol === null) rol = ls.get(K_ROL + u.uid) || ''; /* sin señal: el último que tuvo */
       else ls.set(K_ROL + u.uid, rol);
-      if (rol !== 'dueno' && rol !== 'seguridad') {
+      if (!ROLES.includes(rol)) {
         nube.salir(); S.sesion = null; mostrar(); errorAcceso('Esta cuenta no tiene acceso a la lista.');
         return;
       }

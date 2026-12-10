@@ -3,7 +3,7 @@
    IDEA    la lista de papel de la puerta, pero compartida, con buscador, casillas y el DNI a un toque
    PICTURE en el acceso, una foto de la pista de Dala, difuminada; en la app, la propia lista
    COLOUR  papel #F8F4EE, tinta #1B130E, rojo Dala de acento, verde para "entra"; una banda por lista
-   TYPE    Google Sans Flex para todo; Gilda Display solo en "Dala" */
+   TYPE    Google Sans Flex para todo; el logo es el original de Dala (img/logo-*.png), sin redibujar */
 
 :root{--acc:#D0251A;--ok:#138A4B;--ok-ink:#0B6B3A;--top:64px}
 html{-webkit-tap-highlight-color:transparent}
@@ -30,9 +30,9 @@ body.sin-sesion,body.cargando{background:#0E0705}
 .acceso::before{content:"";position:absolute;inset:0;background:url(img/fondo.jpg) center 30%/cover no-repeat}
 .acceso::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,7,5,.5) 0%,rgba(14,7,5,.62) 45%,rgba(14,7,5,.88) 78%,#0E0705 100%)}
 .acc-in{position:relative;z-index:1;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;gap:30px;padding:calc(28px + var(--sat)) var(--gut) calc(26px + var(--sab));max-width:560px}
-.acc-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:.08em .28em;font-size:clamp(3.4rem,15vw,6.4rem);line-height:.95;font-weight:600;letter-spacing:-.05em}
-.acc-t .marca{font-family:"Gilda Display",Didot,"Bodoni 72",Georgia,serif;font-weight:400;letter-spacing:-.02em}
-.acceso .sel{color:#fff;background:color-mix(in oklab,var(--acc) 30%,transparent);outline-color:color-mix(in oklab,var(--acc) 55%,#fff);font-size:.62em;letter-spacing:-.045em}
+.acc-t{display:flex;flex-direction:column;align-items:flex-start;gap:22px;font-size:clamp(2.2rem,9vw,3.4rem);line-height:1;font-weight:600;letter-spacing:-.045em}
+.acc-logo{display:block;width:clamp(150px,44vw,210px);height:auto}
+.acceso .sel{color:#fff;background:color-mix(in oklab,var(--acc) 30%,transparent);outline-color:color-mix(in oklab,var(--acc) 55%,#fff);margin-left:6px}
 .acceso .sel::before,.acceso .sel::after,.acceso .sel i::before,.acceso .sel i::after{border-color:color-mix(in oklab,var(--acc) 55%,#fff);background:#2A0F08}
 .acc-form{background:var(--card);color:var(--ink);border-radius:var(--r);padding:22px 20px 20px;box-shadow:0 30px 70px -30px rgba(0,0,0,.8)}
 .acc-form .field{margin-bottom:14px}
@@ -47,7 +47,7 @@ body.cargando .acc-form{visibility:hidden}
 
 /* ===== Barra superior ===== */
 .top{position:sticky}
-.logo-mini{width:68px;height:42px;color:var(--ink)}
+.logo-mini{display:block;width:auto;height:46px}
 .tabs a{min-height:44px}
 .b-agregar-top{display:none}
 .red{display:inline-flex;align-items:center;gap:6px;padding:.4rem .75rem;border-radius:99px;background:#FFF1CF;color:#6B4700;font-size:.82rem;font-weight:650;white-space:nowrap}
@@ -165,7 +165,7 @@ input[type="search"]{-webkit-appearance:none;appearance:none}
 #f-grupo{margin:6px 0 14px;padding-top:16px;border-top:1px solid var(--line)}
 .cuentas{list-style:none;margin:16px 0 0;padding:0}
 .cuentas li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
-.cuentas li b{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.cuentas li b{flex:1 0 auto;max-width:100%;font-weight:600;overflow-wrap:anywhere}
 .cu-t{margin:22px 0 12px;font-size:1.15rem;letter-spacing:-.025em}
 
 /* ===== Agregar ===== */
@@ -248,7 +248,8 @@ button.est:last-child{border-bottom:0}
 @media (min-width:900px){
   .b-agregar-top{display:inline-flex}
   .acc-in{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,420px);align-items:end;gap:48px}
-  .acc-t{font-size:clamp(5rem,8vw,8rem)}
+  .acc-t{font-size:clamp(3rem,4.4vw,4.4rem)}
+  .acc-logo{width:clamp(200px,18vw,260px)}
   .lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));align-items:start}
   .lista>.grupo{border-right:1px solid var(--line)}
   .lista>.vacio,.lista>.plano,.lista>.otra-w{grid-column:1 / -1}

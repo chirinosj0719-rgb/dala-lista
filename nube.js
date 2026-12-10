@@ -36,7 +36,7 @@ export function crear(config) {
     return Promise.all(tandas);
   }
 
-  /* qué puede hacer cada cuenta: usuarios/{uid}.rol = 'dueno' | 'seguridad' */
+  /* qué puede hacer cada cuenta: usuarios/{uid}.rol = 'dueno' | 'admin' | 'seguridad' */
   async function rolDe(user) {
     try {
       const d = await getDoc(doc(db, 'usuarios', user.uid));
@@ -83,7 +83,7 @@ export function crear(config) {
         await signOut(a2);
       } finally { await deleteApp(otra); }
     },
-    quitarAcceso(uid) { return setDoc(doc(db, 'usuarios', uid), { rol: '' }, { merge: true }); },
+    quitarAcceso(uid, antes) { return setDoc(doc(db, 'usuarios', uid), { rol: '', antes: antes || '' }, { merge: true }); },
     darAcceso(uid, rol) { return setDoc(doc(db, 'usuarios', uid), { rol }, { merge: true }); }
   };
 }
