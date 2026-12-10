@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<!-- Lista DALA · lista de invitados para la puerta de Dala Club.
+     Dueños: lista, agregar y noche. Seguridad: solo la lista y las casillas.
+     La lista es compartida (Firebase) y se guarda también en el equipo para funcionar sin señal. -->
+<html lang="es" data-tema="rojo" data-modo="variado">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lista DALA</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F8F4EE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lista DALA">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..800&family=Gilda+Display&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilos.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="sin-sesion cargando">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 200 124">
+    <path fill="currentColor" d="M113.6 5.2a12.6 12.6 0 1 0 12.2 16.4 10.4 10.4 0 1 1-12.2-16.4z"/>
+    <text x="100" y="84" text-anchor="middle" fill="currentColor" font-family="'Gilda Display',Didot,'Bodoni 72',Georgia,serif" font-size="66" letter-spacing="-1">Dala</text>
+    <path stroke="currentColor" stroke-width="1.2" d="M30 101h44M126 101h44"/>
+    <text x="100" y="105.2" text-anchor="middle" fill="currentColor" font-family="'Google Sans Flex',system-ui,sans-serif" font-size="11.5" font-weight="500" letter-spacing="5.5">CLUB</text>
+    <path fill="currentColor" d="M100 112l1.3 4.2 4.2 1.3-4.2 1.3-1.3 4.2-1.3-4.2-4.2-1.3 4.2-1.3z"/>
+  </symbol>
+</svg>
+
+<!-- ============ ACCESO ============ -->
+<section class="acceso" id="acceso" aria-label="Acceso" hidden>
+  <div class="acc-in">
+    <h1 class="acc-t"><span class="marca">Dala</span><span class="sel rot"><i></i><span class="rot-w on">boxes</span><span class="rot-w">mesas</span><span class="rot-w">comitiva</span><span class="rot-w">embajadoras</span><span class="rot-w">lista</span></span></h1>
+    <form class="acc-form" id="f-acceso" novalidate>
+      <label class="field"><span>Usuario</span>
+        <input class="in" id="usuario" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label class="field"><span>Clave</span>
+        <span class="pass"><input class="in" id="clave" name="password" type="password" autocomplete="current-password" required>
+        <button class="ver" type="button" id="ver-clave" aria-label="Mostrar clave" aria-pressed="false"><span class="ic" data-ic="ojo"></span></button></span></label>
+      <p class="err" id="acc-err" role="alert" hidden></p>
+      <button class="btn btn-a btn-full" type="submit" id="b-entrar">Entrar</button>
+    </form>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<div id="app" hidden>
+  <header class="top"><div class="top-in">
+    <a class="logo" href="#lista" aria-label="Dala Club"><svg class="logo-mini" aria-hidden="true"><use href="#logo"/></svg></a>
+    <nav class="nav solo-dueno" aria-label="Principal">
+      <a href="#lista" data-p="lista">Lista</a><a href="#agregar" data-p="agregar">Agregar</a><a href="#noche" data-p="noche">Noche</a>
+    </nav>
+    <div class="der">
+      <span class="red" id="red" hidden></span>
+      <a class="btn btn-a btn-sm solo-dueno b-agregar-top" href="#agregar"><span class="ic" data-ic="plus"></span><span>Agregar</span></a>
+      <button class="ibtn solo-seguridad" type="button" id="b-salir-seg" aria-label="Cerrar sesión"><span class="ic" data-ic="salir"></span></button>
+    </div>
+  </div></header>
+
+  <div class="aviso-local" id="aviso-local" hidden>Modo de prueba: la lista se guarda solo en esta computadora</div>
+
+  <main id="vista">
+    <!-- LISTA (dueños) -->
+    <section data-vista="lista" hidden aria-labelledby="t-cuenta">
+      <div class="app-hero lh">
+        <h1 id="t-cuenta">Entraron <span class="k" id="n-entraron">0</span> <span class="de">de <span id="n-total">0</span></span></h1>
+        <div class="barra" aria-hidden="true"><i id="barra-total"></i></div>
+        <div class="seg" role="group" aria-label="Mostrar">
+          <button type="button" data-estado="todos" aria-pressed="true">Todos <em id="s-todos">0</em></button>
+          <button type="button" data-estado="faltan" aria-pressed="false">Faltan <em id="s-faltan">0</em></button>
+          <button type="button" data-estado="entraron" aria-pressed="false">Entraron <em id="s-entraron">0</em></button>
+        </div>
+      </div>
+      <div class="filtros">
+        <div class="search"><span class="ic" data-ic="search"></span>
+          <input type="search" id="q" placeholder="Nombre o DNI" aria-label="Buscar por nombre o DNI" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+          <button class="limpiar" type="button" id="q-borrar" aria-label="Borrar búsqueda" hidden><span class="ic" data-ic="x"></span></button>
+        </div>
+        <div class="fchips" id="fchips" role="group" aria-label="Filtrar por lista"></div>
+      </div>
+      <div id="lista" class="lista" aria-live="polite"></div>
+    </section>
+
+    <!-- PUERTA (seguridad) -->
+    <section data-vista="puerta" hidden aria-label="Lista">
+      <div class="filtros puerta-f">
+        <div class="seg seg-g" role="group" aria-label="Lista">
+          <button type="button" data-pl="lista" aria-pressed="true">Lista</button>
+          <button type="button" data-pl="bm" aria-pressed="false">Boxes y mesas</button>
+        </div>
+        <div class="search"><span class="ic" data-ic="search"></span>
+          <input type="search" id="pq" placeholder="Nombre o DNI" aria-label="Buscar por nombre o DNI" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+          <button class="limpiar" type="button" id="pq-borrar" aria-label="Borrar búsqueda" hidden><span class="ic" data-ic="x"></span></button>
+        </div>
+      </div>
+      <div id="puerta" class="lista" aria-live="polite"></div>
+    </section>
+
+    <!-- AGREGAR (dueños) -->
+    <section data-vista="agregar" hidden aria-labelledby="t-agregar">
+      <form class="ag" id="f-agregar" novalidate>
+        <h1 class="ag-t" id="t-agregar">Agregar personas</h1>
+        <fieldset class="paso">
+          <legend class="sr">Lista</legend>
+          <div class="cats" id="ag-cats"></div>
+        </fieldset>
+        <div class="paso">
+          <label class="field" for="grupo"><span id="grupo-lbl">Embajadora</span></label>
+          <input class="in" id="grupo" list="grupos-dl" autocomplete="off" autocapitalize="words">
+          <datalist id="grupos-dl"></datalist>
+          <div class="sug" id="grupo-sug" hidden></div>
+        </div>
+        <div class="paso">
+          <label class="field" for="texto"><span>Nombres</span></label>
+          <textarea class="in" id="texto" rows="7" placeholder="Pega aquí la lista"></textarea>
+          <div class="ag-acc">
+            <button class="btn btn-l btn-sm" type="button" id="b-pegar" hidden><span class="ic" data-ic="clip"></span>Pegar</button>
+            <button class="btn btn-l btn-sm" type="button" id="b-limpiar" hidden>Borrar</button>
+          </div>
+        </div>
+        <div id="prev" class="prev" aria-live="polite"></div>
+        <div class="fija ag-fija" id="ag-fija" hidden><button class="btn btn-a btn-full" type="submit" id="b-agregar" disabled>Agregar</button></div>
+      </form>
+    </section>
+
+    <!-- NOCHE (dueños) -->
+    <section data-vista="noche" hidden aria-labelledby="t-noche">
+      <div class="app-hero nh">
+        <h1 id="t-noche" class="js-noche">Sábado</h1>
+        <button class="chip" type="button" id="b-renombrar"><span class="ic" data-ic="lapiz"></span>Cambiar nombre</button>
+      </div>
+      <div class="nb" id="noche-cuerpo"></div>
+    </section>
+  </main>
+
+  <nav class="tabs solo-dueno" aria-label="Secciones">
+    <a href="#lista" data-p="lista"><span class="ic" data-ic="list"></span>Lista</a>
+    <a href="#agregar" data-p="agregar"><span class="ic" data-ic="plus"></span>Agregar</a>
+    <a href="#noche" data-p="noche"><span class="ic" data-ic="cal"></span>Noche</a>
+  </nav>
+</div>
+
+<dialog class="sheet" id="hoja" aria-labelledby="hoja-t"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="estilo.js"></script>
+<script src="parser.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
