@@ -97,14 +97,20 @@
     else if (/^(?:por )?invitad|^(?:por )?invitacion/.test(k)) cat = 'inv';
     else if (/^general/.test(k) || /^lista general/.test(k)) cat = 'gen';
     let g = s
-      .replace(/^lista\s+(?:de\s+|del\s+)?/i, '')
-      .replace(/^(?:por\s+)?invitad[oa]s?\s*(?:de\s+|del\s+)?/i, '')
-      .replace(/^(?:por\s+)?invitaci[oó]n\s*(?:de\s+|del\s+)?/i, '')
-      .replace(/^(?:embajador(?:a|as|es)?|comitiva)\s*(?:de\s+|del\s+)?/i, '')
+      .replace(/^lista\s+(?:del?\b)?/i, '')
+      .replace(/^(?:por\s+)?invitad[oa]s?\s*(?:del?\b)?/i, '')
+      .replace(/^(?:por\s+)?invitaci[oó]n\s*(?:del?\b)?/i, '')
+      .replace(/^(?:embajador(?:as|es|a)?|comitiva)\b\s*(?:del?\b)?/i, '')
       .replace(/^general$/i, '')
+      .replace(/^[\s:.,·|–—-]+/, '')
       .replace(/\s+[-–—|]\s+/g, ' · ')
       .trim();
-    if (cat === 'box' || cat === 'mesa') g = g.replace(/^(box|boxes|mesa|mesas)\s*(\d+)/i, (m, a, n) => (a[0].toUpperCase() + a.slice(1).toLowerCase()).replace(/es$/, '') + ' ' + n);
+    if (cat === 'box' || cat === 'mesa') {
+      g = g.replace(/^(box|boxes|mesa|mesas)\s*(\d+)/i, (m, a, n) => (a[0].toUpperCase() + a.slice(1).toLowerCase()).replace(/es$/, '') + ' ' + n);
+      /* "Mesa 5 a nombre de Pedro" → "Mesa 5 · Pedro" */
+      g = g.replace(/^((?:box|mesa)\b(?:\s*\d+\w?)?)\s*:\s*/i, '$1 · ');
+      g = g.replace(/^((?:box|mesa)(?:\s+\S*\d\S*)?)\s+(?:a nombre de|a cargo de|reservad[oa] por|de|del)\s+/i, '$1 · ');
+    }
     return { cat: cat, grupo: g };
   }
 
@@ -190,7 +196,7 @@
     return { personas: personas, ignoradas: ignoradas, secciones: secciones };
   }
 
-  const api = { leer: leer, clave: clave, nombrePropio: nombrePropio };
+  const api = { leer: leer, clave: clave, nombrePropio: nombrePropio, pareceNombre: pareceNombre };
   global.DalaLector = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

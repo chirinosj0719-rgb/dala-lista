@@ -107,6 +107,10 @@ body.cargando .acc-form{visibility:hidden}
 .b-sin{display:inline-flex;align-items:center;gap:4px;padding:.12rem .5rem;border-radius:99px;background:#FFF1CF;color:#7A5200;font-size:.76rem;font-weight:650}
 .b-mas{display:inline-flex;padding:.12rem .5rem;border-radius:99px;background:var(--acc-2);color:var(--acc-ink);font-size:.76rem;font-weight:700}
 .b-rep{display:inline-flex;padding:.12rem .5rem;border-radius:99px;background:#FFE5E4;color:#A1191E;font-size:.76rem;font-weight:650}
+.b-enc{display:inline-flex;padding:.12rem .5rem;border-radius:99px;background:var(--ink);color:#fff;font-size:.76rem;font-weight:650}
+.det-extra .b-enc{font-size:.9rem;padding:.3rem .7rem}
+.pv.enc .chk{cursor:default}
+.pv.enc .nom{background:var(--bg-2);border-color:transparent;font-weight:600}
 .dni-m{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink-3)}
 mark{background:var(--acc-2);color:inherit;border-radius:3px;padding:0 1px}
 

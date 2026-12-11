@@ -2,7 +2,7 @@
    La app primero intenta la red (para recibir cambios) y, si no hay, usa lo guardado.
    Las librerías de Firebase y las letras no cambian: se guardan una vez y se usan desde aquí.
    Los datos de la lista no pasan por aquí: Firebase los guarda en el equipo por su cuenta. */
-const V = 'dala-lista-v4';
+const V = 'dala-lista-v5';
 const BASE = ['./', 'index.html', 'estilos.css', 'app.css', 'estilo.js', 'parser.js', 'config.js', 'nube.js', 'app.js', 'manifest.webmanifest', 'img/fondo.jpg', 'img/logo-blanco.png', 'img/logo-oscuro.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(BASE)).then(() => self.skipWaiting()));

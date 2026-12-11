@@ -65,6 +65,44 @@
   }
   const etiqueta = p => etiquetaDe(p.cat, p.grupo);
 
+  /* quien está a cargo del grupo (la embajadora, quien invita, quien envió la lista,
+     el dueño del box o de la mesa) también entra a la lista como una persona más */
+  const ROL_ENC = { emb: 'Embajadora', com: 'A cargo', inv: 'Invita', gen: 'Envió la lista', box: 'A cargo', mesa: 'A cargo' };
+  const NO_ES_NOMBRE = new Set(['vip', 'staff', 'general', 'lista', 'box', 'mesa', 'invitados', 'comitiva', 'promo', 'prensa', 'sin nombre']);
+  function encargadoDe(grupo) {
+    let s = String(grupo || '').replace(/\s+/g, ' ').trim();
+    s = s.replace(/^(?:box(?:es)?|mesas?)\b\.?\s*(?:n[°ºo]\.?\s*|#\s*)?(?:vip\b\s*)?(?:\w*\d\w*\b)?/i, ' ');
+    s = s.replace(/^\s*(?:lista|embajador(?:a|as|es)?|comitiva|invitad[oa]s?|invitaci[oó]n|enviad[oa]|general)\b/i, ' ');
+    s = s.replace(/[·|:()\[\]–—-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    for (let i = 0; i < 3; i++) s = s.replace(/^(?:a nombre de|a cargo de|reservad[oa] por|reserva de|encargad[oa](?: de)?|responsable(?: de)?|de|del|por|para)\s+/i, '').trim();
+    if (!s || NO_ES_NOMBRE.has(L.clave(s)) || s.split(' ').length > 5 || !L.pareceNombre(s)) return '';
+    return L.nombrePropio(s);
+  }
+  const idEncargado = (cat, grupo) => 'enc-' + cat + '-' + L.clave(grupo).replace(/ /g, '-').slice(0, 90);
+  const mismaPersona = (a, b) => a === b || a.startsWith(b + ' ') || b.startsWith(a + ' ');
+  /* regs: las personas que se van a agregar ({nombre, cat, grupo}); las que traen id ya están en la lista */
+  function planEncargados(regs) {
+    const plan = { agregar: [], marcar: new Set(), viejos: [] };
+    const hechos = new Set();
+    regs.forEach(r => {
+      if (!r.grupo) return;
+      const kg = r.cat + '|' + L.clave(r.grupo);
+      if (hechos.has(kg)) return;
+      hechos.add(kg);
+      const nom = encargadoDe(r.grupo); if (!nom) return;
+      const kn = L.clave(nom);
+      const delGrupo = p => p.cat === r.cat && L.clave(p.grupo) === L.clave(r.grupo) && mismaPersona(L.clave(p.nombre), kn);
+      const i = regs.findIndex(x => !x.id && delGrupo(x));
+      if (i >= 0) { plan.marcar.add(i); return; }
+      const viejo = S.gente.find(delGrupo);
+      if (viejo) { if (!viejo.enc) plan.viejos.push(viejo.id); return; }
+      const id = idEncargado(r.cat, r.grupo);
+      if (buscar(id)) return;
+      plan.agregar.push({ id, nombre: nom, cat: r.cat, grupo: r.grupo, k: kg });
+    });
+    return plan;
+  }
+
   const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   function nocheDefault() {
     const d = new Date();
@@ -84,7 +122,7 @@
   function normal(p) {
     return {
       id: String(p.id), nombre: String(p.nombre || '').trim() || 'Sin nombre', dni: soloDig(p.dni), cat: CAT[p.cat] ? p.cat : 'gen',
-      grupo: String(p.grupo || ''), mas: +p.mas || 0, nota: String(p.nota || ''), entro: +p.entro || 0,
+      grupo: String(p.grupo || ''), enc: !!p.enc, mas: +p.mas || 0, nota: String(p.nota || ''), entro: +p.entro || 0,
       entroPor: String(p.entroPor || ''), creado: +p.creado || 0, creadoPor: String(p.creadoPor || '')
     };
   }
@@ -239,6 +277,7 @@
     S.listo = false;
     if (S.modo !== 'nube') {
       const d = cargarLocal(); S.gente = d.gente; S.noche = d.noche; S.listo = true;
+      completarEncargados();
       return;
     }
     dejarDeEscuchar = nube.escuchar({
@@ -246,6 +285,7 @@
         S.gente = lista.map(normal);
         S.pendiente = !!meta.hasPendingWrites;
         S.listo = true;
+        if (!meta.fromCache) completarEncargados();
         cambio();
       },
       alNoche(n) { S.noche = n; cambio(); },
@@ -254,6 +294,18 @@
         if (e && e.code === 'permission-denied') { toast('Tu cuenta no tiene acceso a la lista'); setTimeout(salir, 1800); }
       }
     });
+  }
+  const registroEnc = (e, dni, t) => ({ id: e.id, nombre: e.nombre, dni: dni || '', cat: e.cat, grupo: e.grupo, enc: true, mas: 0, nota: '', entro: 0, entroPor: '', creado: t, creadoPor: S.sesion.usuario });
+  /* una sola vez por equipo: los grupos que ya estaban en la lista reciben a su encargado */
+  const K_ENC = 'dala-encargados-v1';
+  function completarEncargados() {
+    if (!esDueno() || ls.get(K_ENC)) return;
+    ls.set(K_ENC, '1');
+    const plan = planEncargados(S.gente), t = Date.now();
+    if (plan.viejos.length) store.cambiarVarios(plan.viejos.map(id => ({ id, cambios: { enc: true } })));
+    if (!plan.agregar.length) return;
+    store.agregar(plan.agregar.map(e => registroEnc(e, '', t)));
+    toast(plan.agregar.length === 1 ? `${plan.agregar[0].nombre} se agregó a la lista` : `Se agregaron ${plan.agregar.length} encargados a la lista`);
   }
   /* aviso de conexión */
   function pintarRed() {
@@ -327,7 +379,7 @@
 <div class="sh-b cf">
   <h2 class="cf-t" id="hoja-t">${esc(titulo)}</h2>
   ${p ? bloqueDoc(p, false) : ''}
-  ${p && (p.mas || p.nota) ? extras(p) : ''}
+  ${p && (p.enc || p.mas || p.nota) ? extras(p) : ''}
   ${texto ? `<p class="cf-x">${texto}</p>` : ''}
 </div>
 <div class="sh-f"><button class="btn btn-l" type="button" data-no>Cancelar</button><button class="btn ${tono === 'ok' ? 'btn-ok' : tono === 'peligro' ? 'btn-rojo' : 'btn-t'}" type="button" data-si>${tono === 'ok' ? ic('check') : ''}${esc(si)}</button></div>`, { tipo: 'confirmar' });
@@ -344,7 +396,7 @@
       ? `<span class="det-num">${esc(p.dni)}</span>`
       : `<span class="det-sin">Sin DNI</span>${editable ? `<div class="det-add"><input class="in" id="det-dni" inputmode="numeric" autocomplete="off" placeholder="Escribe el DNI" aria-label="DNI"><button class="btn btn-t" type="button" data-guardar-dni>Guardar</button></div>` : ''}`}</div>`;
   }
-  const extras = p => `<div class="det-extra">${p.mas ? `<span class="b-mas">+${p.mas}</span>` : ''}${p.nota ? `<span class="pill">${esc(p.nota)}</span>` : ''}</div>`;
+  const extras = p => `<div class="det-extra">${p.enc ? `<span class="b-enc">${ROL_ENC[p.cat]}</span>` : ''}${p.mas ? `<span class="b-mas">+${p.mas}</span>` : ''}${p.nota ? `<span class="pill">${esc(p.nota)}</span>` : ''}</div>`;
 
   /* marcar o quitar el ingreso, siempre con confirmación */
   function pedirMarcar(id) {
@@ -393,6 +445,7 @@
     o = o || {};
     const sub = [];
     if (o.dig && p.dni && p.dni.includes(o.dig)) { const i = p.dni.indexOf(o.dig); sub.push(`<span class="dni-m">${esc(p.dni.slice(0, i))}<mark>${esc(o.dig)}</mark>${esc(p.dni.slice(i + o.dig.length))}</span>`); }
+    if (p.enc) sub.push(`<span class="b-enc">${ROL_ENC[p.cat]}</span>`);
     if (o.conGrupo) sub.push(`<span class="g k-${p.cat}"><span class="pt"></span>${esc(etiqueta(p))}</span>`);
     if (!p.dni) sub.push('<span class="b-sin">Sin DNI</span>');
     if (p.mas) sub.push(`<span class="b-mas">+${p.mas}</span>`);
@@ -429,7 +482,7 @@
   /* =====================================================================
      LISTA (dueños)
      ===================================================================== */
-  const ui = { estado: 'todos', cat: 'todas', q: '', agCat: 'emb', agCatElegida: false, grupoAuto: '' };
+  const ui = { estado: 'todos', cat: 'todas', q: '', agCat: 'emb', agCatElegida: false, grupoAuto: '', encDni: {}, encFirma: '' };
   const pasaEstado = p => ui.estado === 'todos' || (ui.estado === 'faltan' ? !p.entro : !!p.entro);
 
   function cuentas() {
@@ -482,7 +535,7 @@
     const lista = [...grupos.values()].sort((a, c) => ORDEN[a.cat] - ORDEN[c.cat] || (a.grupo ? 0 : 1) - (c.grupo ? 0 : 1) || cmpGrupo(a.grupo, c.grupo));
     let html = '';
     for (const g of lista) {
-      const vis = g.gente.filter(pasaEstado).sort(cmpNombre);
+      const vis = g.gente.filter(pasaEstado).sort((a, b) => (b.enc ? 1 : 0) - (a.enc ? 1 : 0) || cmpNombre(a, b));
       if (!vis.length) continue;
       const entr = g.gente.filter(p => p.entro).length;
       html += `<div class="grupo k-${g.cat}" data-cat="${g.cat}" data-grupo="${esc(g.grupo)}"><button class="g-cab" type="button" data-grupo-abrir aria-label="Opciones de ${esc(etiquetaDe(g.cat, g.grupo))}"><span class="pt"></span><b>${esc(etiquetaDe(g.cat, g.grupo))}</b><span class="g-n"><i>${entr}</i>/${g.gente.length}</span>${ic('mas', 'g-mas')}</button><ul class="filas">${vis.map(p => fila(p, idx, { dueno: true })).join('')}</ul></div>`;
@@ -586,7 +639,7 @@
 <div class="sh-b">
   <h2 class="det-nombre" id="hoja-t">${esc(p.nombre)}</h2>
   ${bloqueDoc(p, dueno)}
-  ${p.mas || p.nota ? extras(p) : ''}
+  ${p.enc || p.mas || p.nota ? extras(p) : ''}
   <div class="det-estado ${p.entro ? 'si' : 'no'}">${p.entro ? ic('check') + 'Entró a las ' + hora(p.entro) + (p.entroPor ? ' · ' + esc(p.entroPor) : '') : ic('clock') + 'Todavía no entra'}</div>
   ${reps.length ? `<div class="det-rep"><b>También está en:</b> ${reps.map(r => esc(etiqueta(r)) + (r.entro ? ' (entró ' + hora(r.entro) + ')' : '')).join(' · ')}</div>` : ''}
 </div>
@@ -743,8 +796,15 @@
 
   const varias = () => new Set(lectura.secciones.map(s => s.cat + '|' + s.grupo)).size > 1;
   function destino(f) {
-    if (varias() && (f.seccion || f.catSeccion)) return { cat: f.catSeccion || ui.agCat, grupo: f.seccion };
-    return { cat: ui.agCat, grupo: $('#grupo').value.replace(/\s+/g, ' ').trim() };
+    const d = varias() && (f.seccion || f.catSeccion) ? { cat: f.catSeccion || ui.agCat, grupo: f.seccion } : { cat: ui.agCat, grupo: $('#grupo').value.replace(/\s+/g, ' ').trim() };
+    d.grupo = grupoComoEsta(d.cat, d.grupo);
+    return d;
+  }
+  /* "maría lópez" y "María López" son el mismo grupo: se usa como ya está escrito en la lista */
+  function grupoComoEsta(cat, g) {
+    if (!g) return '';
+    const k = L.clave(g), ya = S.gente.find(p => p.cat === cat && p.grupo && L.clave(p.grupo) === k);
+    return ya ? ya.grupo : L.nombrePropio(g);
   }
 
   function analizar() {
@@ -773,7 +833,8 @@
     const box = $('#prev');
     if (!filasAg.length && !lectura.ignoradas.length) { box.innerHTML = ''; actualizarBoton(); return; }
     const secs = varias();
-    let html = `<h2 class="prev-t">Revisa</h2>`;
+    let html = `<h2 class="prev-t">Revisa</h2><div id="prev-enc"></div>`;
+    ui.encFirma = '';
     html += filasAg.map((f, i) => {
       const notas = [];
       if (f.enLista.length) {
@@ -803,7 +864,7 @@
       filasAg.push({ nombre: L.nombrePropio(limpio), dni: '', mas: 0, nota: '', seccion: '', catSeccion: '', enLista: [], enMensaje: false, incluir: true });
       pintarPrev(); return;
     }
-    const chk = e.target.closest('.pv .chk');
+    const chk = e.target.closest('.pv[data-i] .chk');
     if (chk) {
       const f = filasAg[+chk.closest('.pv').dataset.i];
       f.incluir = !f.incluir;
@@ -814,6 +875,7 @@
   });
   $('#prev').addEventListener('input', e => {
     const pv = e.target.closest('.pv'); if (!pv) return;
+    if (pv.classList.contains('enc')) { if (e.target.classList.contains('dni')) ui.encDni[pv.dataset.k] = soloDig(e.target.value); return; }
     const f = filasAg[+pv.dataset.i];
     if (e.target.classList.contains('nom')) f.nombre = e.target.value;
     if (e.target.classList.contains('dni')) f.dni = soloDig(e.target.value);
@@ -824,10 +886,30 @@
     if (varias()) return 'sus listas';
     const d = destino({}); return etiquetaDe(d.cat, d.grupo);
   }
+  /* quien está a cargo de cada grupo se muestra arriba y se agrega con el resto */
+  const regsPrev = () => filasAg.filter(f => f.incluir && f.nombre.trim()).map(f => Object.assign({ f, nombre: f.nombre.trim() }, destino(f)));
+  function pintarEnc() {
+    const regs = regsPrev(), plan = planEncargados(regs), secs = varias();
+    const caja = $('#prev-enc');
+    const firma = plan.agregar.map(e => e.k + '=' + e.nombre).join('|') + (secs ? '#' : '');
+    if (caja && firma !== ui.encFirma) {
+      ui.encFirma = firma;
+      caja.innerHTML = plan.agregar.map(e => `<div class="pv enc" data-k="${esc(e.k)}"><span class="chk" aria-hidden="true" aria-pressed="true"><span class="caja">${ic('check')}</span></span>
+<div class="pv-in"><input class="in nom" value="${esc(e.nombre)}" readonly aria-label="Nombre"><input class="in dni" value="${esc(ui.encDni[e.k] || '')}" placeholder="Sin DNI" inputmode="numeric" aria-label="DNI de ${esc(e.nombre)}" autocomplete="off"></div>
+<div class="pv-notas"><span class="b-enc">${ROL_ENC[e.cat]}</span>${secs ? `<span class="pill o">${esc(etiquetaDe(e.cat, e.grupo))}</span>` : ''}</div></div>`).join('');
+    }
+    const marcados = new Map([...plan.marcar].map(i => [regs[i].f, regs[i].cat]));
+    $$('#prev .pv[data-i]').forEach(pv => {
+      const f = filasAg[+pv.dataset.i], sp = pv.querySelector('.b-enc');
+      if (marcados.has(f) && !sp) pv.querySelector('.pv-notas').insertAdjacentHTML('afterbegin', `<span class="b-enc">${ROL_ENC[marcados.get(f)]}</span>`);
+      else if (!marcados.has(f) && sp) sp.remove();
+    });
+    return plan;
+  }
   function actualizarBoton() {
     const b = $('#b-agregar');
     $('#ag-fija').hidden = !filasAg.length;
-    const n = filasAg.filter(f => f.incluir && f.nombre.trim()).length;
+    const n = filasAg.filter(f => f.incluir && f.nombre.trim()).length + pintarEnc().agregar.length;
     b.disabled = !n;
     b.textContent = n ? `Agregar ${n} a ${destinoTexto()}` : 'Marca al menos un nombre';
   }
@@ -837,11 +919,15 @@
     const elegidos = filasAg.filter(f => f.incluir && f.nombre.trim());
     if (!elegidos.length) return;
     const t = Date.now(), cats = new Set(), dest = destinoTexto();
-    const nuevos = elegidos.map(f => {
+    const plan = planEncargados(elegidos.map(f => Object.assign({ nombre: f.nombre.replace(/\s+/g, ' ').trim() }, destino(f))));
+    const nuevos = elegidos.map((f, i) => {
       const d = destino(f); cats.add(d.cat);
-      return { id: nuevoId(), nombre: f.nombre.replace(/\s+/g, ' ').trim(), dni: soloDig(f.dni), cat: d.cat, grupo: d.grupo, mas: f.mas || 0, nota: f.nota || '', entro: 0, entroPor: '', creado: t, creadoPor: S.sesion.usuario };
+      return { id: nuevoId(), nombre: f.nombre.replace(/\s+/g, ' ').trim(), dni: soloDig(f.dni), cat: d.cat, grupo: d.grupo, enc: plan.marcar.has(i), mas: f.mas || 0, nota: f.nota || '', entro: 0, entroPor: '', creado: t, creadoPor: S.sesion.usuario };
     });
+    plan.agregar.forEach(e => nuevos.push(registroEnc(e, soloDig(ui.encDni[e.k] || ''), t)));
     store.agregar(nuevos);
+    if (plan.viejos.length) store.cambiarVarios(plan.viejos.map(id => ({ id, cambios: { enc: true } })));
+    ui.encDni = {};
     $('#texto').value = ''; $('#grupo').value = ''; ui.grupoAuto = ''; ui.agCatElegida = false; $('#grupo-sug').hidden = true;
     lectura = { personas: [], ignoradas: [], secciones: [] }; filasAg = [];
     ui.cat = cats.size === 1 ? [...cats][0] : 'todas'; ui.estado = 'todos'; limpiarBusqueda(); marcarSeg();
@@ -901,9 +987,9 @@ ${S.modo === 'nube' ? `<button class="row" type="button" data-n="cuentas"><span 
 
   function descargarExcel() {
     const c = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const filas = [['Lista', 'Grupo', 'Nombre', 'DNI', 'Acompañantes', 'Nota', 'Entró', 'Hora', 'Marcó', 'Agregó']];
+    const filas = [['Lista', 'Grupo', 'Nombre', 'A cargo', 'DNI', 'Acompañantes', 'Nota', 'Entró', 'Hora', 'Marcó', 'Agregó']];
     [...S.gente].sort((a, b) => ORDEN[a.cat] - ORDEN[b.cat] || cmpGrupo(a.grupo, b.grupo) || cmpNombre(a, b))
-      .forEach(p => filas.push([CAT[p.cat].nombre, p.grupo, p.nombre, p.dni, p.mas || '', p.nota, p.entro ? 'Sí' : 'No', p.entro ? hora(p.entro) : '', p.entroPor, p.creadoPor]));
+      .forEach(p => filas.push([CAT[p.cat].nombre, p.grupo, p.nombre, p.enc ? ROL_ENC[p.cat] : '', p.dni, p.mas || '', p.nota, p.entro ? 'Sí' : 'No', p.entro ? hora(p.entro) : '', p.entroPor, p.creadoPor]));
     const csv = '﻿' + filas.map(f => f.map(c).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
